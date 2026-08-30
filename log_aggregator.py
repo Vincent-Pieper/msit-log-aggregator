@@ -26,27 +26,35 @@ www.googleapis.com    87
 
 
 def separate_entries() -> list[str]:
+    """Split the log content into individual entries."""
     return LOG_FILE_CONTENT.split("\n")
 
 
-def clean_entries(entries: list[str]):
+def clean_entries(entries: list[str]) -> dict[str, int]:
+    """Clean all log entries and return aggregated domain access counts."""
     domain_dict = {}
     for entry in entries:
         if entry == "":
             continue
         clean_entry(entry, domain_dict)
+    return domain_dict
 
 
-def clean_entry(entry: str, domain_dict):
+def clean_entry(entry: str, domain_dict: dict[str, int]) -> None:
+    """Clean one log entry and add its access count to the domain dictionary."""
     domain_name, domain_access_str = entry.split()
     domain_access = int(domain_access_str)
     cleaned_domain = clean_domain_name(domain_name)
     add_domain_to_dict(cleaned_domain, domain_access, domain_dict)
-    print(domain_dict)
 
 
 def clean_domain_name(domain_name: str) -> str:
-    """Return the main domain name."""
+    """
+    Return the main domain name using the assignment-specific rules.
+
+    Domains normally use the last two levels. Domains ending in
+    .co.xx or .com.xx use the last three levels.
+    """
     domain_parts = domain_name.split(".")
 
     if domain_parts[-2] in ("co", "com"):
@@ -55,23 +63,50 @@ def clean_domain_name(domain_name: str) -> str:
     return ".".join(domain_parts[-2:])
 
 
-def add_domain_to_dict(cleaned_domain, domain_access, domain_dict) -> None:
+def add_domain_to_dict(
+    cleaned_domain: str,
+    domain_access: int,
+    domain_dict: dict[str, int]
+) -> None:
+    """Add a domain access count to the aggregated domain dictionary."""
     if cleaned_domain in domain_dict:
         domain_dict[cleaned_domain] += domain_access
     else:
         domain_dict[cleaned_domain] = domain_access
 
 
-def count_domains(log_file, min_hits):
-    pass
+def get_user_filter() -> int:
+    """Ask the user for the minimum number of accesses to display."""
+    while True:
+        try:
+            user_input = input("Please provide the minimum requirement for each domain: ")
+            return int(user_input)
+        except ValueError:
+            if user_input == "":
+                return 0
+            print("please provide a number")
+            continue
+
+
+def show_domains(domain_dict: dict[str, int], user_input: int) -> str:
+    """Return the filtered and sorted domains as a formatted string."""
+    final_domains = sorted(
+        [(domain, calls) for domain, calls in domain_dict.items() if calls >= user_input ],
+        key=lambda x: (-x[1], x[0]))
+    final_string = ""
+    for domain, calls in final_domains:
+        final_string += (f"{domain} ({calls})\n")
+    return final_string
 
 
 def main():
-  # print(LOG_FILE_CONTENT)
-  entries = separate_entries()
-
-  clean_entries(entries)
+    """Run the log aggregation program."""
+    entries = separate_entries()
+    domain_dict = clean_entries(entries)
+    user_input = get_user_filter()
+    final_string = show_domains(domain_dict, user_input)
+    print(final_string)
 
 
 if __name__ == "__main__":
-  main()
+    main()
